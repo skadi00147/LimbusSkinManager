@@ -48,47 +48,60 @@
 4. **本地是否安装了 `LimbusSkinManager` 及 Steam《边狱公司》**（用于只读查询槽位名与沙盒验货）。
 
 #### 第 2 步：只读探测目标人格槽位（解决“不知道官服文件名叫什么”的核心痛点）
-当创作者不清楚立绘贴图名、SD 帧名或目标分辨率时，**不要猜测命名**！使用 Python + `UnityPy` 对玩家本地 Steam 缓存中的目标人格包执行**只读扫描**，打印出精确的 `Texture2D` 与 `Sprite` 清单。
+当创作者不清楚立绘贴图名、SD 帧名或目标分辨率时，**不要猜测命名**！直接调用 `LimbusSkinManager` 内置的只读环境定位接口，只需填入 5 位 PID，就能自动从玩家本机 Steam Catalog 定位对应缓存包，打印出精确的立绘 `Texture2D` 清单与带消歧后缀的 SD 帧名、分辨率及枢轴（`pivot_x` / `pivot_y`）。
 
-可直接在本地只读运行以下探测脚本（仅读取缓存并输出列表，不写入任何游戏文件）：
+在 `LimbusSkinManager` 环境下执行以下只读探测脚本（全程只读，零写入游戏目录）：
 
 ```python
-# 只读探测指定 PID 缓存包内的立绘 Texture2D 与 SD Sprite 清单
+# 按 5 位 PID 自动定位本机 Steam 缓存并只读输出立绘与 SD 帧槽位清单
 import json
-from pathlib import Path
+import warnings
 import UnityPy
+from limbus_skin_manager.core.environment import (
+    FALLBACK_UNITY_VERSION,
+    find_personality_bundles,
+    load_config,
+)
+from limbus_skin_manager.core.patchers.sd_frame_builder import _collect_sd_meta_in_memory
 
-# 请替换为创作者本机对应的 Steam 缓存 bundle 文件路径（通常在 LocalLow\ProjectMoon\LimbusCompany\...）
-BUNDLE_PATH = Path(r"REPLACE_WITH_LOCAL_BUNDLE_DATA_PATH")
-PID_STR = "10512"
+warnings.filterwarnings("ignore", message=".*No valid Unity version found.*")
+UnityPy.config.FALLBACK_UNITY_VERSION = FALLBACK_UNITY_VERSION
 
-env = UnityPy.load(BUNDLE_PATH.read_bytes())
-textures = []
-sprites = []
+TARGET_PID = 10104  # 替换为目标人格的 5 位 PID
+cfg = load_config()
+bundles = find_personality_bundles(cfg, TARGET_PID)
 
-for obj in env.objects:
-    tname = obj.type.name
-    if tname == "Texture2D":
-        tex = obj.read()
-        if PID_STR in tex.m_Name or "normal" in tex.m_Name.lower() or "gacksung" in tex.m_Name.lower():
-            textures.append({"name": tex.m_Name, "width": tex.m_Width, "height": tex.m_Height})
-    elif tname == "Sprite":
-        sp = obj.read()
-        sprites.append({
-            "name": sp.m_Name,
-            "w": int(round(sp.m_Rect.width)),
-            "h": int(round(sp.m_Rect.height)),
-            "pivot_x": round(float(sp.m_Pivot.x), 4),
-            "pivot_y": round(float(sp.m_Pivot.y), 4),
+illusts = []
+sd_frames = {}
+for role, rec in bundles.items():
+    if not rec.is_cached or role not in ("main", "sd", "external_sd"):
+        continue
+    env = UnityPy.load(rec.data_path.read_bytes())
+    obj_by_pid = {int(o.path_id): o for o in env.objects}
+    for obj in env.objects:
+        if obj.type.name == "Texture2D":
+            tex = obj.read()
+            tname = str(tex.m_Name)
+            if str(TARGET_PID) in tname and ("normal" in tname.lower() or "gacksung" in tname.lower()):
+                illusts.append({"role": role, "name": tname, "w": int(tex.m_Width), "h": int(tex.m_Height)})
+    meta = _collect_sd_meta_in_memory(env, obj_by_pid, str(TARGET_PID), role)
+    for k, v in meta.items():
+        sd_frames.setdefault(k, {
+            "role": role,
+            "w": v["width"],
+            "h": v["height"],
+            "pivot_x": v["pivot_x"],
+            "pivot_y": v["pivot_y"],
+            "source_type": v["source_type"],
         })
 
-print("=== Candidate Textures ===")
-print(json.dumps(textures, ensure_ascii=False, indent=2))
-print(f"=== Total Sprites: {len(sprites)} (first 40 shown) ===")
-print(json.dumps(sprites[:40], ensure_ascii=False, indent=2))
+print("=== Illust Texture2D Slots ===")
+print(json.dumps(illusts, ensure_ascii=False, indent=2))
+print(f"=== SD Frame Slots ({len(sd_frames)} total) ===")
+print(json.dumps(sd_frames, ensure_ascii=False, indent=2))
 ```
 
-> **进阶提示**：若本地已安装 `LimbusSkinManager`，可直接调用 `limbus_skin_manager.core.environment` 定位目标 PID 的 `main` / `sd` 缓存包路径，并调用 `sd_frame_builder._collect_sd_meta_in_memory(...)` 获取带消歧后缀（如 `_b`、`_c`）的完整 SD 帧名与 `pivot_x/y` 映射表。
+> **提示**：若提示找不到缓存（`bundles` 为空或 `is_cached=False`），说明玩家尚未在 Steam 客户端内查看/下载过该人格的资源，请先启动一次游戏浏览该人格图鉴让官服缓存落盘，再重新运行只读探测。
 
 #### 第 3 步：素材体检与规范整理
 将创作者准备好的素材复制到新建的输出工作目录（不破坏原稿），并逐项体检：
