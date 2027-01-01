@@ -162,6 +162,30 @@ def _v2_manifest_has_unsupported_fx(data: dict[str, Any]) -> bool:
     return any(bool(data.get(k)) for k in _UNSUPPORTED_FX_KEYS)
 
 
+def _v2_manifest_has_declared_payload(mod_rel_prefix: str, data: dict[str, Any], lower_files: list[str]) -> bool:
+    if _has_official_assets_under(mod_rel_prefix, lower_files):
+        return True
+    if _v2_manifest_has_advanced_fx(data):
+        return True
+    fx = data.get("fx")
+    if isinstance(fx, dict) and any(
+        fx.get(k) for k in ("shadow_specs", "custom_sprites", "custom_materials", "local_materials", "local_textures", "clone_materials", "clone_nodes", "node_overrides", "clip_color_overrides", "shared_bundle_patches")
+    ):
+        return True
+    loc = data.get("locale")
+    if isinstance(loc, dict) and any(loc.get(k) for k in ("skill_names", "skill_flavors", "unit_keywords")):
+        return True
+    if any(data.get(k) for k in ("skill_names", "skill_flavors")):
+        return True
+    vis = data.get("visual")
+    if isinstance(vis, dict) and any(vis.get(k) for k in ("gacksung_static_override", "illust_params", "frame_params", "spine_targets")):
+        return True
+    combo = data.get("combo")
+    if isinstance(combo, dict) and any(combo.get(k) for k in ("mirror_into_hosts", "partners")):
+        return True
+    return False
+
+
 def _classify_v2_inventory(
     norm_files: list[str],
     lower_files: list[str],
@@ -171,12 +195,14 @@ def _classify_v2_inventory(
     wav_count: int,
     has_lethe_dirs: bool,
     has_dlls: bool,
+    has_raw_cache: bool = False,
 ) -> PackageClassification | None:
     if not manifest_rels and not pack_rels:
         return None
 
     valid_v2: list[tuple[str, dict[str, Any], int]] = []
     abnormality_v2: list[str] = []
+    precompiled_cache_v2: list[str] = []
     errors: list[str] = []
     has_advanced_fx = False
     has_unsupported_fx = False
@@ -187,11 +213,19 @@ def _classify_v2_inventory(
         if not isinstance(data, dict):
             errors.append(f"{mrel}: JSON 解析失败")
             continue
+        mod_prefix = mrel.rsplit("/", 1)[0].lower() if "/" in mrel else ""
+        has_official_assets = _has_official_assets_under(mod_prefix, lower_files)
+        has_payload = _v2_manifest_has_declared_payload(mod_prefix, data, lower_files)
+
         target = data.get("target")
         if not isinstance(target, dict):
-            # Also tolerate flat target_personality_id inside manifest.json if present
+            # Reject precompiled cache-replace bundles that happen to include a flat manifest.json
+            if has_raw_cache and not has_official_assets:
+                precompiled_cache_v2.append(mrel)
+                continue
+            # Only tolerate flat target_personality_id inside manifest.json when real official assets/payload exist
             raw_pid = data.get("target_personality_id")
-            if raw_pid is not None:
+            if raw_pid is not None and has_payload:
                 try:
                     pid = int(raw_pid)
                     if _v2_manifest_has_advanced_fx(data):
@@ -202,7 +236,7 @@ def _classify_v2_inventory(
                     continue
                 except (TypeError, ValueError):
                     pass
-            errors.append(f"{mrel}: 缺少 target 字段")
+            errors.append(f"{mrel}: 缺少标准 Spec v2 target 字段或有效源资产")
             continue
 
         kind = str(target.get("kind") or "personality").strip().lower()
@@ -219,11 +253,28 @@ def _classify_v2_inventory(
             errors.append(f"{mrel}: target.personality_id 无效")
             continue
 
+        if has_raw_cache and not has_official_assets:
+            precompiled_cache_v2.append(mrel)
+            continue
+
         if _v2_manifest_has_advanced_fx(data):
             has_advanced_fx = True
         if _v2_manifest_has_unsupported_fx(data):
             has_unsupported_fx = True
         valid_v2.append((mrel, data, pid))
+
+    if precompiled_cache_v2 and not valid_v2:
+        return PackageClassification(
+            category=PackageCategory.RAW_CACHE_REPLACE,
+            can_import=False,
+            title="检测到预编译缓存直替包（非 Spec v2 纯资产源包）",
+            detail=(
+                "压缩包虽含 manifest.json，但实际包含成品 __data / 缓存直替文件（及覆盖脚本）且缺少 Spec v2 纯资产目录。"
+                "直替包极易在游戏更新或多皮叠装时损坏缓存与汉化，请导入原始 Spec v2 纯资产源包。"
+            ),
+            mod_json_paths=tuple(precompiled_cache_v2),
+            wav_count=wav_count,
+        )
 
     if has_unsupported_fx:
         warnings.append("检测到无源码的私服预编译特效包字段（extra_effect_bundles），官服将忽略该字段。")
@@ -310,6 +361,10 @@ def _classify_inventory(
     has_dlls = any(lf.endswith(".dll") and "/runtime/" not in lf for lf in lower_files)
     has_skin_compat = any(lf.endswith("/skin_compat.json") or lf == "skin_compat.json" for lf in lower_files)
     has_custom_app_bundle = any("custom_appearance/" in lf and lf.endswith(".bundle") for lf in lower_files)
+    has_raw_cache = any(
+        lf.endswith("/__data") or lf == "__data" or _HASH_CACHE_RE.search(lf) or _BUNDLE_PID_RE.search(lf)
+        for lf in lower_files
+    )
 
     # 2. First-class Spec v2 discovery (pack.json + skins/*/manifest.json or single manifest.json)
     manifest_v2_rels: list[str] = []
@@ -337,6 +392,7 @@ def _classify_inventory(
         wav_count,
         has_lethe_dirs,
         has_dlls,
+        has_raw_cache=has_raw_cache,
     )
     if v2_res is not None:
         return v2_res
