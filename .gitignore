@@ -10,7 +10,7 @@ __pycache__/
 # Virtual environments & local runtimes
 .venv/
 venv/
-runtime/
+/runtime/
 
 # Local manager state, staging, builds & user data
 .state/
