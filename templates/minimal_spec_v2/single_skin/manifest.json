@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "skin_id": "example_single_skin",
+  "enabled": true,
+  "priority": 100,
+  "meta": {
+    "display_name": "示例单皮肤包（请修改为你的皮肤名）",
+    "character_label": "目标人格名称（如：以实玛利）",
+    "version": "1.0.0",
+    "author": "YourName",
+    "description": "使用 Limbus Skin Spec v2 制作的极简无损官服皮肤模板。",
+    "illust_tier": "u1_only"
+  },
+  "target": {
+    "kind": "personality",
+    "personality_id": 10512
+  },
+  "compat": {
+    "targets": [
+      "steam_official"
+    ]
+  },
+  "visual": {
+    "force_rgba32_atlas": false,
+    "illust_params": {},
+    "frame_params": {},
+    "spine_targets": {}
+  },
+  "locale": {
+    "exclusive_dir": "locale/exclusive",
+    "skill_names": {
+      "1051201": "示例自定义一技能名"
+    }
+  }
+}

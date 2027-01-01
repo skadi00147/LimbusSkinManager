@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "skin_id": "example_skin_a",
+  "enabled": true,
+  "priority": 100,
+  "meta": {
+    "display_name": "合集皮肤示例 A",
+    "character_label": "目标人格名称",
+    "version": "1.0.0",
+    "author": "YourName",
+    "description": "合集包内单个皮肤的 Spec v2 清单示例。",
+    "illust_tier": "none"
+  },
+  "target": {
+    "kind": "personality",
+    "personality_id": 10512
+  },
+  "compat": {
+    "targets": [
+      "steam_official"
+    ]
+  },
+  "visual": {
+    "force_rgba32_atlas": false,
+    "illust_params": {},
+    "frame_params": {},
+    "spine_targets": {}
+  },
+  "combo": {
+    "partners": [],
+    "mirror_into_hosts": []
+  },
+  "locale": {
+    "skill_names": {}
+  },
+  "voice": {
+    "dir": "",
+    "bank_hints": []
+  }
+}

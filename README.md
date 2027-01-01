@@ -10,7 +10,7 @@
 
 **零插件框架 · 零进程注入 · 不常驻后台 · 纯本地无损编译缝合 · SHA-256 指纹一键逐字节还原**
 
-[设计理念](#设计理念) · [核心特性](#核心特性) · [快速开始](#快速开始) · [架构总览](#架构总览) · [Spec v2 格式说明](#spec-v2-纯资产包格式说明) · [许可证与版权](#许可证与版权)
+[设计理念](#设计理念) · [核心特性](#核心特性) · [快速开始](#快速开始) · [Spec v2 制作指南与模板](#spec-v2-纯资产包规范与创作者生态) · [AI 辅助制作 Skill](docs/AI_AGENT_CREATOR_SKILL.md) · [许可证与署名](#许可证与版权)
 
 </div>
 
@@ -101,9 +101,13 @@ src/limbus_skin_manager/
 
 ---
 
-## Spec v2 纯资产包格式说明
+## Spec v2 纯资产包规范与创作者生态
 
-**Spec v2 纯资产皮肤包规范面向全体《边狱公司》玩家与 Mod 创作者开放**，欢迎任何创作者自由按规范制作官服无损皮肤包。
+**Limbus Skin Spec v2** 是由 **`skadi001`（[`skadi00147`](https://github.com/skadi00147/LimbusSkinManager)）** 原创设计与首发的《边狱公司》Steam 官服纯净资产无损皮肤规范，面向全体玩家与 Mod 创作者开放。
+
+* **[Spec v2 官方制作与规范指南 (`docs/SPEC_V2_GUIDE.md`)](docs/SPEC_V2_GUIDE.md)**：从 Level 1 极简立绘+改名，到语音、三破静态化、SD 序列帧、Spine、连携镜像与高阶特效的完整分层手册。
+* **[通用 AI Agent 创作者制作 Skill (`docs/AI_AGENT_CREATOR_SKILL.md`)](docs/AI_AGENT_CREATOR_SKILL.md)**：可直接丢给 Gemini / Claude / Cursor / Codex 使用的标准 Skill，让 AI 自动帮你查本地槽位名、校准分辨率、生成清单并跑通沙盒验收。
+* **[即拷即用极简皮肤包模板 (`templates/README.md`)](templates/README.md)**：内置通过官方安检校验的「单皮肤紧凑包」与「多皮肤合集包」范例，3 分钟改出你的第一个官服无损皮肤包。
 
 一个标准单皮肤 Spec v2 压缩包结构极简清爽（仅需放入你想替换的资产，未涉及目录均可省略）：
 
@@ -119,7 +123,7 @@ src/limbus_skin_manager/
 ├── locale/
 │   ├── exclusive/            # [可选·默认启用] 人格独占技能/台词增量 JSON
 │   └── shared_optional/      # [可选·默认关闭] 共享 Buff/阵营词条 JSON
-└── voice/                    # [可选] 28000 Hz 单声道 16-bit PCM WAV
+└── voice/                    # [可选] 16-bit PCM WAV（自动编码为 FMOD FADPCM）
 ```
 
 多皮肤合集包可在根目录放 `pack.json` 并将各皮肤置于 `skins/<skin_id>/` 下。
@@ -128,11 +132,13 @@ src/limbus_skin_manager/
 
 ## 许可证与版权
 
-* **源码与程序本体**：本仓库代码采用 [**PolyForm Noncommercial License 1.0.0**](LICENSE) 授权发布。
+* **源码、规范文档与程序本体**：本仓库代码与文档采用 [**PolyForm Noncommercial License 1.0.0**](LICENSE) 授权发布。
   * **允许**：个人免费使用、学习研究、以及**纯粹非商业用途**的修改、集成与再分发。
-  * **强制要求**：任何基于本软件或其部分代码的分发、修改或衍生作品，**必须保留原许可证全文/链接及下方的 `Required Notice` 版权声明**，不得去除原作者署名或擅自改换为其他许可证。
+  * **强制要求**：任何基于本软件或其部分代码/文档的分发、修改、衍生工具或集成项目，**必须保留原许可证全文/链接及下方的 `Required Notice` 版权声明**，不得去除原作者署名或擅自改换为其他许可证。
   * **禁止**：**严禁任何商业用途**（包括但不限于收费售卖、打包倒卖、付费墙分发、嵌入任何商业软件或盈利项目）。
-* **开放声明**：Spec v2 皮肤包格式规范本身可由创作者自由用于制作官服无损皮肤。
+* **Spec v2 架构兼容与第三方工具署名要求**：
+  * **皮肤创作者**：可完全自由、免费地遵循 Spec v2 规范制作并分发个人皮肤包。
+  * **第三方启动器 / 管理器 / 打包器 / 可视化工作台**：若兼容 **Limbus Skin Spec v2** 规范或基于本目录与清单架构进行二次开发，**请在软件界面、关于页、项目 README 及发布说明中明确标明采用/兼容了由 `skadi00147` 设计的 `Limbus Skin Spec v2` 规范，并附带原始仓库链接 `https://github.com/skadi00147/LimbusSkinManager`**，不得隐匿架构来源或将其包装为自研原创架构。
 * **免责声明**：本工具为非官方社区作品，与 Project Moon（月亮计划）无任何关联；本仓库与发行包均**不包含任何官方游戏资产**。
 
 ```text

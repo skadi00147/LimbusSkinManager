@@ -5,8 +5,16 @@ This software is licensed under the PolyForm Noncommercial License 1.0.0:
 https://polyformproject.org/licenses/noncommercial/1.0.0
 
 Any redistribution, derivative work, or integration of any part of this codebase
-for permitted noncommercial purposes MUST preserve this Required Notice and a
-copy or URL of the PolyForm Noncommercial License 1.0.0.
+or documentation for permitted noncommercial purposes MUST preserve this Required
+Notice and a copy or URL of the PolyForm Noncommercial License 1.0.0.
+
+Limbus Skin Spec v2 Attribution Notice:
+The Limbus Skin Spec v2 pure-asset skin specification was originally designed and
+published by skadi00147 (https://github.com/skadi00147/LimbusSkinManager).
+Skin creators may freely author and distribute skins following Spec v2.
+Third-party launchers, managers, packagers, or visual workbenches that implement
+or adopt the Limbus Skin Spec v2 architecture should clearly credit skadi00147
+and link back to https://github.com/skadi00147/LimbusSkinManager.
 
 Third-Party Dependencies (used at runtime / packaging under their respective licenses):
 - Python (PSF License)

@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "pack_id": "example_multi_skin_pack",
+  "name": "示例多皮肤合集包",
+  "version": "1.0.0",
+  "author": "YourName",
+  "description": "Limbus Skin Spec v2 多皮肤系列合集模板（支持同包多个皮肤与连携搭档镜像）。",
+  "compat_targets": [
+    "steam_official"
+  ],
+  "skins": [
+    "example_skin_a"
+  ]
+}
