@@ -380,20 +380,6 @@ def cmd_export_sd_ref(args: argparse.Namespace) -> int:
         obj_by_pid = {int(o.path_id): o for o in env.objects}
         meta = _collect_sd_meta_in_memory(env, obj_by_pid, str(args.pid), role)
 
-        # Build SpriteAtlas lookup for atlas-packed frames
-        atlas_tex_cache: dict[int, Image.Image] = {}
-        sa_rd_by_key: dict[tuple[Any, ...], dict[str, Any]] = {}
-        for obj in env.objects:
-            if obj.type.name == "SpriteAtlas":
-                sa_tree = obj.read_typetree()
-                for pair in sa_tree.get("m_RenderDataMap") or []:
-                    rk = pair["first"] if isinstance(pair, dict) else pair[0]
-                    rv = pair["second"] if isinstance(pair, dict) else pair[1]
-                    first = rk["first"] if isinstance(rk, dict) else rk[0]
-                    second = rk["second"] if isinstance(rk, dict) else rk[1]
-                    f_tup = tuple(first.values()) if isinstance(first, dict) else tuple(first)
-                    sa_rd_by_key[(f_tup, second)] = rv
-
         for fname, info in sorted(meta.items()):
             if fname in layout["frames"]:
                 continue
@@ -401,32 +387,9 @@ def cmd_export_sd_ref(args: argparse.Namespace) -> int:
             if sp_obj is None:
                 continue
             try:
-                sp_img: Image.Image | None = None
-                if info["source_type"] == "standalone":
-                    sp_img = sp_obj.read().image.convert("RGBA")
-                else:
-                    sp_tree = sp_obj.read_typetree()
-                    rk = sp_tree.get("m_RenderDataKey")
-                    first = rk["first"] if isinstance(rk, dict) else rk[0]
-                    second = rk["second"] if isinstance(rk, dict) else rk[1]
-                    f_tup = tuple(first.values()) if isinstance(first, dict) else tuple(first)
-                    sard = sa_rd_by_key.get((f_tup, second))
-                    if sard is not None:
-                        tid = int(sard["texture"]["m_PathID"])
-                        if tid not in atlas_tex_cache and tid in obj_by_pid:
-                            atlas_tex_cache[tid] = obj_by_pid[tid].read().image.convert("RGBA")
-                        sheet = atlas_tex_cache.get(tid)
-                        if sheet is not None:
-                            tr = sard["textureRect"]
-                            rx = int(round(float(tr["x"])))
-                            ry = int(round(float(tr["y"])))
-                            rw = int(round(float(tr["width"])))
-                            rh = int(round(float(tr["height"])))
-                            # Unity textureRect y is bottom-up; PIL crop is top-down
-                            top = sheet.height - (ry + rh)
-                            sp_img = sheet.crop((rx, max(0, top), rx + rw, min(sheet.height, top + rh)))
-                if sp_img is None:
-                    sp_img = sp_obj.read().image.convert("RGBA")
+                # Always use UnityPy Sprite.image so SpriteAtlas packing rotation/flip
+                # and Tight Mesh polygon clipping (preventing neighbor sprite bleed) are handled accurately.
+                sp_img = sp_obj.read().image.convert("RGBA")
             except Exception:
                 continue
 
@@ -438,8 +401,8 @@ def cmd_export_sd_ref(args: argparse.Namespace) -> int:
             layout["frames"][fname] = {
                 "role": role,
                 "source_type": info["source_type"],
-                "width": int(info["width"]),
-                "height": int(info["height"]),
+                "width": int(sp_img.width),
+                "height": int(sp_img.height),
                 "pivot_x": round(float(info["pivot_x"]), 4),
                 "pivot_y": round(float(info["pivot_y"]), 4),
                 "primary_frame": info.get("primary_frame"),
