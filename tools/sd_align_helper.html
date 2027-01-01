@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Limbus Skin Spec v2 — SD 战斗小人离线手动对齐工具</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --panel: #161c26;
+      --panel-2: #1d2533;
+      --border: #2a3446;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 54px 1fr;
+      height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .brand-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #b91c1c, #3b82f6);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+    }
+    .brand-title { font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #263144; border-color: #3d4d68; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.ok { background: #15803d; border-color: #16a34a; color: #fff; }
+    .btn.ok:hover { background: #166534; }
+    .btn.danger { color: #fca5a5; border-color: #5b2429; }
+    .btn.danger:hover { background: #3b171b; }
+    .btn.small { padding: 4px 8px; font-size: 12px; }
+    .btn.full { width: 100%; text-align: center; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 250px 1fr 310px;
+      min-height: 0;
+    }
+    .sidebar {
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .left-sidebar { border-right: 1px solid var(--border); }
+    .right-sidebar { border-left: 1px solid var(--border); }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .muted { color: var(--muted); font-weight: 400; }
+    .search-wrap {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .text-input, .num-input, .mini-select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    .text-input:focus, .num-input:focus, .mini-select:focus { border-color: var(--accent); }
+    .num-input { width: 72px; text-align: right; padding: 3px 6px; }
+    .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
+    .frame-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .frame-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-bottom: 2px;
+      border: 1px solid transparent;
+    }
+    .frame-item:hover { background: var(--panel-2); }
+    .frame-item.active { background: #1e3252; border-color: var(--accent); }
+    .frame-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    .badges { display: flex; gap: 4px; flex-shrink: 0; }
+    .badge {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #273245;
+      color: var(--muted);
+    }
+    .badge.ref { background: #1e3a5f; color: #93c5fd; }
+    .badge.mod { background: #14532d; color: #86efac; }
+    .badge.edited { background: #78350f; color: #fcd34d; }
+
+    .stage-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .stage-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .viewport.bg-dark { background: #10141c; }
+    .viewport.bg-light { background: #f3f4f6; }
+    .viewport.bg-green { background: #00ff00; }
+    .viewport.bg-checker {
+      background-color: #242b38;
+      background-image:
+        linear-gradient(45deg, #323c4e 25%, transparent 25%),
+        linear-gradient(-45deg, #323c4e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #323c4e 75%),
+        linear-gradient(-45deg, transparent 75%, #323c4e 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas.dragging { cursor: grabbing; }
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      background: rgba(15, 19, 26, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+      line-height: 1.5;
+    }
+    .hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 19, 26, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11px;
+      color: #cbd5e1;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .empty-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+      color: var(--muted);
+      text-align: center;
+      padding: 24px;
+    }
+    .empty-card {
+      background: rgba(22, 28, 38, 0.92);
+      border: 1px dashed #475569;
+      border-radius: 10px;
+      padding: 22px 28px;
+      max-width: 520px;
+      line-height: 1.7;
+    }
+    .empty-card h3 { margin: 0 0 8px; color: var(--text); font-size: 15px; }
+
+    .right-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .ctrl-row { display: flex; flex-direction: column; gap: 4px; }
+    .ctrl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .json-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #a5f3fc;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 150px;
+      overflow-y: auto;
+      user-select: text;
+    }
+    .footer-note {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      padding: 9px 14px;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">v2</div>
+        <div>
+          <div class="brand-title">Limbus Skin Spec v2 · SD 离线手动对齐兜底工具</div>
+          <div class="brand-sub">纯前端零依赖 · 像素公式与 LimbusSkinManager sd_frame_builder 1:1 一致</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <input id="inpRefDir" type="file" webkitdirectory multiple hidden />
+        <input id="inpModDir" type="file" webkitdirectory multiple hidden />
+        <input id="inpManifest" type="file" accept=".json,application/json" hidden />
+        <input id="inpLayout" type="file" accept=".json,application/json" hidden />
+        <input id="inpSingleRef" type="file" accept="image/png" hidden />
+        <input id="inpSingleMod" type="file" accept="image/png" hidden />
+
+        <button class="btn" id="btnLoadRefDir" title="选择 export-sd-ref 导出的 vanilla_rgba_ref 文件夹">1. 原版参考目录</button>
+        <button class="btn" id="btnLoadModDir" title="选择你的重绘透明 PNG 文件夹（如 assets/sd_frames）">2. 重绘帧目录</button>
+        <button class="btn" id="btnLoadManifest" title="可选：载入现有 manifest.json 以继承已有参数并无损回写">导入 manifest.json</button>
+        <button class="btn" id="btnLoadLayout" title="可选：载入 sd_layout.json 以显示游戏真实脚底锚点准星">导入 sd_layout.json</button>
+        <button class="btn primary" id="btnExportManifest">导出 manifest / 参数 JSON</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- 左侧帧列表 -->
+      <aside class="sidebar left-sidebar">
+        <div class="panel-head">
+          <span>SD 帧列表</span>
+          <span class="muted" id="lblFrameCount">0 帧</span>
+        </div>
+        <div class="search-wrap">
+          <input id="txtSearch" class="text-input" type="text" placeholder="搜索帧名（如 skill3_4 / idle）..." />
+          <div class="filter-row">
+            <label class="chip"><input type="checkbox" id="chkOnlyBoth" /> 仅看已配对</label>
+            <label class="chip"><input type="checkbox" id="chkOnlyEdited" /> 仅看已改</label>
+          </div>
+          <div class="btn-grid">
+            <button class="btn small" id="btnSingleRef">单张原帧</button>
+            <button class="btn small" id="btnSingleMod">单张重绘</button>
+          </div>
+        </div>
+        <div class="frame-list" id="frameList"></div>
+      </aside>
+
+      <!-- 中央校准舞台 -->
+      <section class="stage-area">
+        <div class="stage-toolbar">
+          <div class="toolbar-group">
+            <button class="btn small" id="btnPrev">◀ 上一帧 [</button>
+            <button class="btn small" id="btnNext">下一帧 ] ▶</button>
+            <button class="btn small" id="btnPlay">▶ 连播预览</button>
+            <button class="btn small" id="btnResetView">复位视角</button>
+          </div>
+          <div class="toolbar-group">
+            <label class="chip"><input type="checkbox" id="chkOnion" checked /> 原版叠底</label>
+            <label class="chip"><input type="checkbox" id="chkRefOnTop" /> 原版置顶</label>
+            <label class="chip"><input type="checkbox" id="chkRefTint" /> 青色轮廓对比</label>
+            <span class="muted">透明</span>
+            <input type="range" id="rngOnionAlpha" min="5" max="100" value="48" style="width:72px" />
+            <label class="chip"><input type="checkbox" id="chkBox" checked /> 原框</label>
+            <label class="chip"><input type="checkbox" id="chkPivot" checked /> 锚点</label>
+            <select id="selBg" class="mini-select">
+              <option value="dark">暗黑舞台</option>
+              <option value="checker">透明棋盘格</option>
+              <option value="light">纯白检边</option>
+              <option value="green">荧光绿幕</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="viewport bg-dark" id="viewport">
+          <canvas id="stageCanvas"></canvas>
+          <div class="hud-top" id="hudTop">未加载帧</div>
+          <div class="hud-bottom">左键拖动小人改位移 · 滚轮缩放小人 (Shift 精细) · 方向键 1px 微调 (Shift 10px) · 右键/中键平移舞台 · Ctrl+滚轮缩放舞台</div>
+          <div class="empty-overlay" id="emptyOverlay">
+            <div class="empty-card">
+              <h3>手动兜底对齐极少数 AI 对不齐的 SD 帧</h3>
+              <div>
+                1. 点击顶部 <b>「1. 原版参考目录」</b> 与 <b>「2. 重绘帧目录」</b> 批量加载，或点击左侧 <b>「单张原帧 / 单张重绘」</b> 仅修 1 帧。<br />
+                2. 也支持直接把 <b>manifest.json</b> / <b>sd_layout.json</b> 拖入窗口自动读取已有参数与脚底锚点。<br />
+                3. 在画布上用鼠标拖动、滚轮缩放、方向键 1px 精调，右侧一键复制 JSON 发给 AI 或直接导出回 <code>manifest.json</code>。
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧参数面板 -->
+      <aside class="sidebar right-sidebar">
+        <div class="panel-head">
+          <span>单帧精准参数</span>
+          <span class="muted" id="lblCurFrame">--</span>
+        </div>
+        <div class="right-body">
+          <div class="section">
+            <div class="section-title">位置与缩放（Spec v2 frame_params）</div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>缩放 Scale</span>
+                <input id="numScale" class="num-input" type="number" step="0.005" min="0.1" max="4" value="1" />
+              </div>
+              <input id="rngScale" type="range" min="0.2" max="2.5" step="0.005" value="1" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>水平位移 Offset X (px)</span>
+                <input id="numOffX" class="num-input" type="number" step="1" min="-800" max="800" value="0" />
+              </div>
+              <input id="rngOffX" type="range" min="-300" max="300" step="1" value="0" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>垂直位移 Offset Y (px)</span>
+                <input id="numOffY" class="num-input" type="number" step="1" min="-800" max="800" value="0" />
+              </div>
+              <input id="rngOffY" type="range" min="-300" max="300" step="1" value="0" />
+            </div>
+
+            <div class="btn-grid">
+              <button class="btn small" id="btnAutoFoot" title="按原版与重绘非透明像素底部居中自动估算初始对齐">自动脚底初对齐</button>
+              <button class="btn small danger" id="btnResetFrame">重置当前帧</button>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">可选色感与抠图收边</div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>消白边 Alpha Choke (px)</span>
+                <input id="numChoke" class="num-input" type="number" step="1" min="0" max="6" value="0" />
+              </div>
+              <input id="rngChoke" type="range" min="0" max="6" step="1" value="0" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>亮度 Brightness</span>
+                <input id="numBright" class="num-input" type="number" step="0.01" min="0.5" max="1.5" value="1" />
+              </div>
+              <input id="rngBright" type="range" min="0.5" max="1.5" step="0.01" value="1" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>对比度 Contrast</span>
+                <input id="numContrast" class="num-input" type="number" step="0.01" min="0.5" max="1.5" value="1" />
+              </div>
+              <input id="rngContrast" type="range" min="0.5" max="1.5" step="0.01" value="1" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-head">
+                <span>饱和度 Saturation</span>
+                <input id="numSat" class="num-input" type="number" step="0.01" min="0" max="2" value="1" />
+              </div>
+              <input id="rngSat" type="range" min="0" max="2" step="0.01" value="1" />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">当前帧 Spec v2 JSON 片段</div>
+            <div class="json-box" id="jsonPreview">{}</div>
+            <div class="btn-grid">
+              <button class="btn small ok" id="btnCopyOne">复制当前帧 JSON</button>
+              <button class="btn small" id="btnCopyAll">复制全部已改参数</button>
+            </div>
+            <button class="btn small full" id="btnCopyPrompt">复制给 AI 的微调指令</button>
+          </div>
+        </div>
+        <div class="footer-note">LimbusSkinManager · Spec v2 by skadi00147 · PolyForm-Noncommercial-1.0.0</div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const state = {
+        refImages: new Map(),    // lowerKey -> { name, img, url, bbox }
+        modImages: new Map(),    // lowerKey -> { name, img, url, bbox }
+        frameNames: new Map(),   // lowerKey -> displayName (preserving case)
+        layoutFrames: new Map(), // lowerKey -> layout entry (pivot_x, pivot_y, width, height, ...)
+        manifestData: null,      // optional imported manifest.json object
+        params: new Map(),       // lowerKey -> { scale, offset_x, offset_y, alpha_choke, brightness, contrast, saturation }
+        editedKeys: new Set(),
+        currentKey: null,
+        view: { cx: 0, cy: 0, zoom: 1.0 },
+        drag: null,
+        playTimer: null,
+        tintCanvas: document.createElement('canvas'),
+        tintCacheKey: '',
+      };
+
+      const el = {
+        inpRefDir: document.getElementById('inpRefDir'),
+        inpModDir: document.getElementById('inpModDir'),
+        inpManifest: document.getElementById('inpManifest'),
+        inpLayout: document.getElementById('inpLayout'),
+        inpSingleRef: document.getElementById('inpSingleRef'),
+        inpSingleMod: document.getElementById('inpSingleMod'),
+        frameList: document.getElementById('frameList'),
+        lblFrameCount: document.getElementById('lblFrameCount'),
+        lblCurFrame: document.getElementById('lblCurFrame'),
+        txtSearch: document.getElementById('txtSearch'),
+        chkOnlyBoth: document.getElementById('chkOnlyBoth'),
+        chkOnlyEdited: document.getElementById('chkOnlyEdited'),
+        viewport: document.getElementById('viewport'),
+        canvas: document.getElementById('stageCanvas'),
+        hudTop: document.getElementById('hudTop'),
+        emptyOverlay: document.getElementById('emptyOverlay'),
+        chkOnion: document.getElementById('chkOnion'),
+        chkRefOnTop: document.getElementById('chkRefOnTop'),
+        chkRefTint: document.getElementById('chkRefTint'),
+        rngOnionAlpha: document.getElementById('rngOnionAlpha'),
+        chkBox: document.getElementById('chkBox'),
+        chkPivot: document.getElementById('chkPivot'),
+        selBg: document.getElementById('selBg'),
+        numScale: document.getElementById('numScale'),
+        rngScale: document.getElementById('rngScale'),
+        numOffX: document.getElementById('numOffX'),
+        rngOffX: document.getElementById('rngOffX'),
+        numOffY: document.getElementById('numOffY'),
+        rngOffY: document.getElementById('rngOffY'),
+        numChoke: document.getElementById('numChoke'),
+        rngChoke: document.getElementById('rngChoke'),
+        numBright: document.getElementById('numBright'),
+        rngBright: document.getElementById('rngBright'),
+        numContrast: document.getElementById('numContrast'),
+        rngContrast: document.getElementById('rngContrast'),
+        numSat: document.getElementById('numSat'),
+        rngSat: document.getElementById('rngSat'),
+        jsonPreview: document.getElementById('jsonPreview'),
+        btnPlay: document.getElementById('btnPlay'),
+        toast: document.getElementById('toast'),
+      };
+
+      const ctx = el.canvas.getContext('2d');
+      let toastTimer = null;
+
+      function toast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2400);
+      }
+
+      function defaultParams() {
+        return { scale: 1.0, offset_x: 0, offset_y: 0, alpha_choke: 0, brightness: 1.0, contrast: 1.0, saturation: 1.0 };
+      }
+
+      function getParams(key) {
+        if (!state.params.has(key)) state.params.set(key, defaultParams());
+        return state.params.get(key);
+      }
+
+      function naturalSort(a, b) {
+        return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+      }
+
+      function stemOf(filename) {
+        return filename.replace(/\.[^.]+$/, '');
+      }
+
+      function computeAlphaBBox(img) {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        const data = g.getImageData(0, 0, c.width, c.height).data;
+        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < c.height; y++) {
+          const row = y * c.width * 4;
+          for (let x = 0; x < c.width; x++) {
+            if (data[row + x * 4 + 3] > 16) {
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 < x0) return null;
+        return { x0, y0, x1: x1 + 1, y1: y1 + 1, occW: x1 - x0 + 1, occH: y1 - y0 + 1, cx: (x0 + x1 + 1) * 0.5, bottomY: y1 + 1 };
+      }
+
+      function loadImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => resolve({ img, url, bbox: computeAlphaBBox(img) });
+          img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+          img.src = url;
+        });
+      }
+
+      async function loadImageList(files, targetMap) {
+        const pngs = Array.from(files).filter(f => f.name.toLowerCase().endsWith('.png'));
+        let count = 0;
+        for (const f of pngs) {
+          const stem = stemOf(f.name);
+          const key = stem.toLowerCase();
+          try {
+            const loaded = await loadImageFile(f);
+            const prev = targetMap.get(key);
+            if (prev && prev.url) URL.revokeObjectURL(prev.url);
+            targetMap.set(key, { name: stem, ...loaded });
+            if (!state.frameNames.has(key) || targetMap === state.refImages) {
+              state.frameNames.set(key, stem);
+            }
+            count++;
+          } catch (_) {}
+        }
+        rebuildList();
+        if (!state.currentKey) {
+          const first = getFilteredKeys()[0];
+          if (first) selectFrame(first, true);
+        } else {
+          state.tintCacheKey = '';
+          render();
+        }
+        return count;
+      }
+
+      async function loadSingleImage(file, targetMap) {
+        if (!file) return;
+        const stem = stemOf(file.name);
+        const key = state.currentKey && !targetMap.has(state.currentKey) && targetMap === state.modImages
+          ? state.currentKey
+          : stem.toLowerCase();
+        const loaded = await loadImageFile(file);
+        const prev = targetMap.get(key);
+        if (prev && prev.url) URL.revokeObjectURL(prev.url);
+        targetMap.set(key, { name: stem, ...loaded });
+        if (!state.frameNames.has(key)) state.frameNames.set(key, stem);
+        rebuildList();
+        selectFrame(key, true);
+        toast(`已载入${targetMap === state.refImages ? '原版参考帧' : '重绘帧'}：${stem}`);
+      }
+
+      function importJsonFile(file, forcedKind = null) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || '{}'));
+            const isLayout = forcedKind === 'layout' || (data && typeof data.frames === 'object' && !data.schema_version);
+            if (isLayout) {
+              state.layoutFrames.clear();
+              for (const [fname, info] of Object.entries(data.frames || {})) {
+                const k = fname.toLowerCase();
+                state.layoutFrames.set(k, info);
+                if (!state.frameNames.has(k)) state.frameNames.set(k, fname);
+              }
+              rebuildList();
+              render();
+              toast(`已载入 sd_layout.json（${state.layoutFrames.size} 帧基准锚点）`);
+              return;
+            }
+            // manifest.json or raw frame_params dict
+            let fp = null;
+            if (data && data.visual && typeof data.visual.frame_params === 'object') {
+              state.manifestData = data;
+              fp = data.visual.frame_params;
+            } else if (data && typeof data.frame_params === 'object') {
+              fp = data.frame_params;
+            } else if (data && typeof data === 'object') {
+              fp = data;
+            }
+            let loadedCnt = 0;
+            for (const [fname, entry] of Object.entries(fp || {})) {
+              if (!entry || typeof entry !== 'object') continue;
+              const k = fname.toLowerCase();
+              const p = defaultParams();
+              if (entry.scale !== undefined) p.scale = Number(entry.scale) || 1.0;
+              if (entry.offset_x !== undefined) p.offset_x = Math.round(Number(entry.offset_x) || 0);
+              if (entry.offset_y !== undefined) p.offset_y = Math.round(Number(entry.offset_y) || 0);
+              if (entry.alpha_choke !== undefined) p.alpha_choke = Math.round(Number(entry.alpha_choke) || 0);
+              if (entry.brightness !== undefined) p.brightness = Number(entry.brightness) || 1.0;
+              if (entry.contrast !== undefined) p.contrast = Number(entry.contrast) || 1.0;
+              if (entry.saturation !== undefined) p.saturation = Number(entry.saturation) || 1.0;
+              state.params.set(k, p);
+              state.editedKeys.add(k);
+              if (!state.frameNames.has(k)) state.frameNames.set(k, fname);
+              loadedCnt++;
+            }
+            rebuildList();
+            if (state.currentKey) syncControlsFromState();
+            render();
+            toast(`已导入参数（${loadedCnt} 帧${state.manifestData ? '，已保留完整 manifest 结构' : ''}）`);
+          } catch (err) {
+            toast('JSON 解析失败：' + err.message);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function getFilteredKeys() {
+        const q = el.txtSearch.value.trim().toLowerCase();
+        const onlyBoth = el.chkOnlyBoth.checked;
+        const onlyEdited = el.chkOnlyEdited.checked;
+        const keys = Array.from(state.frameNames.keys()).filter(k => {
+          const hasImg = state.refImages.has(k) || state.modImages.has(k);
+          if (!hasImg) return false;
+          if (onlyBoth && !(state.refImages.has(k) && state.modImages.has(k))) return false;
+          if (onlyEdited && !state.editedKeys.has(k)) return false;
+          if (q && !state.frameNames.get(k).toLowerCase().includes(q)) return false;
+          return true;
+        });
+        keys.sort((a, b) => naturalSort(state.frameNames.get(a), state.frameNames.get(b)));
+        return keys;
+      }
+
+      function rebuildList() {
+        const keys = getFilteredKeys();
+        el.lblFrameCount.textContent = `${keys.length} 帧`;
+        el.frameList.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        for (const k of keys) {
+          const item = document.createElement('div');
+          item.className = 'frame-item' + (k === state.currentKey ? ' active' : '');
+          item.dataset.key = k;
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'frame-name';
+          nameSpan.textContent = state.frameNames.get(k);
+          const badges = document.createElement('span');
+          badges.className = 'badges';
+          if (state.refImages.has(k)) {
+            const b = document.createElement('span');
+            b.className = 'badge ref';
+            b.textContent = '原';
+            badges.appendChild(b);
+          }
+          if (state.modImages.has(k)) {
+            const b = document.createElement('span');
+            b.className = 'badge mod';
+            b.textContent = '绘';
+            badges.appendChild(b);
+          }
+          if (state.editedKeys.has(k)) {
+            const b = document.createElement('span');
+            b.className = 'badge edited';
+            b.textContent = '调';
+            badges.appendChild(b);
+          }
+          item.appendChild(nameSpan);
+          item.appendChild(badges);
+          item.onclick = () => selectFrame(k, false);
+          frag.appendChild(item);
+        }
+        el.frameList.appendChild(frag);
+        el.emptyOverlay.style.display = keys.length > 0 ? 'none' : 'flex';
+      }
+
+      function getTargetSize(key) {
+        const ref = state.refImages.get(key);
+        if (ref) return { tw: ref.img.naturalWidth, th: ref.img.naturalHeight };
+        const lay = state.layoutFrames.get(key);
+        if (lay && lay.width && lay.height) return { tw: Number(lay.width), th: Number(lay.height) };
+        const mod = state.modImages.get(key);
+        if (mod) return { tw: mod.img.naturalWidth, th: mod.img.naturalHeight };
+        return { tw: 512, th: 512 };
+      }
+
+      function resetView() {
+        if (!state.currentKey) return;
+        const { tw, th } = getTargetSize(state.currentKey);
+        const cw = el.canvas.width || 800;
+        const ch = el.canvas.height || 600;
+        const fit = Math.min((cw * 0.72) / Math.max(1, tw), (ch * 0.72) / Math.max(1, th));
+        state.view.zoom = Math.max(0.25, Math.min(4.0, fit));
+        state.view.cx = 0;
+        state.view.cy = 0;
+        render();
+      }
+
+      function selectFrame(key, fitView = false) {
+        state.currentKey = key;
+        state.tintCacheKey = '';
+        el.lblCurFrame.textContent = state.frameNames.get(key) || key;
+        for (const node of el.frameList.children) {
+          node.classList.toggle('active', node.dataset.key === key);
+        }
+        const activeNode = el.frameList.querySelector('.frame-item.active');
+        if (activeNode) activeNode.scrollIntoView({ block: 'nearest' });
+        syncControlsFromState();
+        if (fitView) resetView();
+        else render();
+      }
+
+      function formatEntryForSpec(p) {
+        const out = {
+          scale: Number(p.scale.toFixed(4)),
+          offset_x: Math.round(p.offset_x),
+          offset_y: Math.round(p.offset_y),
+        };
+        if (p.alpha_choke > 0) out.alpha_choke = Math.round(p.alpha_choke);
+        if (Math.abs(p.brightness - 1.0) > 0.001) out.brightness = Number(p.brightness.toFixed(2));
+        if (Math.abs(p.contrast - 1.0) > 0.001) out.contrast = Number(p.contrast.toFixed(2));
+        if (Math.abs(p.saturation - 1.0) > 0.001) out.saturation = Number(p.saturation.toFixed(2));
+        return out;
+      }
+
+      function syncControlsFromState() {
+        if (!state.currentKey) return;
+        const p = getParams(state.currentKey);
+        el.numScale.value = p.scale.toFixed(3);
+        el.rngScale.value = Math.max(0.2, Math.min(2.5, p.scale));
+        el.numOffX.value = Math.round(p.offset_x);
+        el.rngOffX.value = Math.max(-300, Math.min(300, Math.round(p.offset_x)));
+        el.numOffY.value = Math.round(p.offset_y);
+        el.rngOffY.value = Math.max(-300, Math.min(300, Math.round(p.offset_y)));
+        el.numChoke.value = Math.round(p.alpha_choke);
+        el.rngChoke.value = Math.round(p.alpha_choke);
+        el.numBright.value = p.brightness.toFixed(2);
+        el.rngBright.value = p.brightness;
+        el.numContrast.value = p.contrast.toFixed(2);
+        el.rngContrast.value = p.contrast;
+        el.numSat.value = p.saturation.toFixed(2);
+        el.rngSat.value = p.saturation;
+        updateJsonPreview();
+      }
+
+      function updateJsonPreview() {
+        if (!state.currentKey) {
+          el.jsonPreview.textContent = '{}';
+          return;
+        }
+        const name = state.frameNames.get(state.currentKey) || state.currentKey;
+        const obj = { [name]: formatEntryForSpec(getParams(state.currentKey)) };
+        el.jsonPreview.textContent = JSON.stringify(obj, null, 2);
+      }
+
+      function markEdited() {
+        if (!state.currentKey) return;
+        const wasEdited = state.editedKeys.has(state.currentKey);
+        state.editedKeys.add(state.currentKey);
+        if (!wasEdited) rebuildList();
+        updateJsonPreview();
+        render();
+      }
+
+      function getTintedRefCanvas(ref) {
+        const cacheId = `${ref.name}_${ref.img.naturalWidth}x${ref.img.naturalHeight}`;
+        if (state.tintCacheKey === cacheId) return state.tintCanvas;
+        const tc = state.tintCanvas;
+        tc.width = ref.img.naturalWidth;
+        tc.height = ref.img.naturalHeight;
+        const g = tc.getContext('2d');
+        g.clearRect(0, 0, tc.width, tc.height);
+        g.drawImage(ref.img, 0, 0);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = '#00e5ff';
+        g.fillRect(0, 0, tc.width, tc.height);
+        g.globalCompositeOperation = 'source-over';
+        state.tintCacheKey = cacheId;
+        return tc;
+      }
+
+      function resizeCanvas() {
+        const rect = el.viewport.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        el.canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        el.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+        render();
+      }
+
+      function render() {
+        const cw = el.canvas.width;
+        const ch = el.canvas.height;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (!state.currentKey) {
+          el.hudTop.textContent = '未加载帧';
+          return;
+        }
+
+        const key = state.currentKey;
+        const ref = state.refImages.get(key);
+        const mod = state.modImages.get(key);
+        const lay = state.layoutFrames.get(key);
+        const p = getParams(key);
+        const { tw, th } = getTargetSize(key);
+        const zoom = state.view.zoom;
+        const originX = cw * 0.5 + state.view.cx - (tw * zoom) * 0.5;
+        const originY = ch * 0.5 + state.view.cy - (th * zoom) * 0.5;
+
+        const drawRef = () => {
+          if (!ref || !el.chkOnion.checked) return;
+          ctx.save();
+          ctx.globalAlpha = Number(el.rngOnionAlpha.value) / 100;
+          const src = el.chkRefTint.checked ? getTintedRefCanvas(ref) : ref.img;
+          ctx.drawImage(src, originX, originY, tw * zoom, th * zoom);
+          ctx.restore();
+        };
+
+        const drawMod = () => {
+          if (!mod) return;
+          const iw = mod.img.naturalWidth;
+          const ih = mod.img.naturalHeight;
+          // Exact 1:1 math matching LimbusSkinManager sd_frame_builder.py
+          const fitRatio = Math.min(tw / Math.max(1, iw), th / Math.max(1, ih));
+          const finalW = Math.max(1, Math.round(iw * fitRatio * p.scale));
+          const finalH = Math.max(1, Math.round(ih * fitRatio * p.scale));
+          const pasteX = Math.floor((tw - finalW) / 2) + Math.round(p.offset_x);
+          const pasteY = Math.floor((th - finalH) / 2) + Math.round(p.offset_y);
+
+          ctx.save();
+          if (Math.abs(p.brightness - 1) > 0.001 || Math.abs(p.contrast - 1) > 0.001 || Math.abs(p.saturation - 1) > 0.001) {
+            ctx.filter = `brightness(${p.brightness}) contrast(${p.contrast}) saturate(${p.saturation})`;
+          }
+          ctx.drawImage(mod.img, originX + pasteX * zoom, originY + pasteY * zoom, finalW * zoom, finalH * zoom);
+          ctx.restore();
+        };
+
+        if (el.chkRefOnTop.checked) {
+          drawMod();
+          drawRef();
+        } else {
+          drawRef();
+          drawMod();
+        }
+
+        // 原版画布外框虚线
+        if (el.chkBox.checked) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(originX, originY, tw * zoom, th * zoom);
+          ctx.restore();
+        }
+
+        // 脚底锚点准星
+        if (el.chkPivot.checked) {
+          const pxNorm = lay && lay.pivot_x !== undefined ? Number(lay.pivot_x) : 0.5;
+          const pyNorm = lay && lay.pivot_y !== undefined ? Number(lay.pivot_y) : 0.15;
+          const px = originX + tw * pxNorm * zoom;
+          const py = originY + th * (1.0 - pyNorm) * zoom;
+          ctx.save();
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px - 18, py);
+          ctx.lineTo(px + 18, py);
+          ctx.moveTo(px, py - 18);
+          ctx.lineTo(px, py + 18);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const modDims = mod ? `${mod.img.naturalWidth}×${mod.img.naturalHeight}` : '无';
+        const pivotTxt = lay ? `pivot=(${lay.pivot_x}, ${lay.pivot_y})` : 'pivot=默认估计(导入sd_layout可精确显示)';
+        el.hudTop.textContent =
+          `帧: ${state.frameNames.get(key)}  |  原版画布: ${tw}×${th}  |  重绘源图: ${modDims}\n` +
+          `scale=${p.scale.toFixed(4)}  offset_x=${Math.round(p.offset_x)}  offset_y=${Math.round(p.offset_y)}  |  视图=${Math.round(zoom * 100)}%  |  ${pivotTxt}`;
+      }
+
+      function autoAlignCurrentFrame() {
+        if (!state.currentKey) return;
+        const ref = state.refImages.get(state.currentKey);
+        const mod = state.modImages.get(state.currentKey);
+        if (!ref || !mod || !ref.bbox || !mod.bbox) {
+          toast('需要同时具备原版参考帧与重绘帧的非空透明图');
+          return;
+        }
+        const tw = ref.img.naturalWidth;
+        const th = ref.img.naturalHeight;
+        const iw = mod.img.naturalWidth;
+        const ih = mod.img.naturalHeight;
+        const fitRatio = Math.min(tw / Math.max(1, iw), th / Math.max(1, ih));
+        const scale = Math.max(0.2, Math.min(2.5, (ref.bbox.occH / Math.max(1, mod.bbox.occH)) / Math.max(1e-6, fitRatio)));
+        const finalW = iw * fitRatio * scale;
+        const finalH = ih * fitRatio * scale;
+        const curCx = (tw - finalW) * 0.5 + mod.bbox.cx * fitRatio * scale;
+        const curBottomY = (th - finalH) * 0.5 + mod.bbox.bottomY * fitRatio * scale;
+
+        const p = getParams(state.currentKey);
+        p.scale = Number(scale.toFixed(4));
+        p.offset_x = Math.round(ref.bbox.cx - curCx);
+        p.offset_y = Math.round(ref.bbox.bottomY - curBottomY);
+        syncControlsFromState();
+        markEdited();
+        toast('已按脚底接地线与人物高度自动估算初始对齐');
+      }
+
+      function bindPair(numEl, rngEl, field, isInt = false) {
+        const applyVal = (v) => {
+          if (!state.currentKey) return;
+          const val = isInt ? Math.round(Number(v) || 0) : Number(v);
+          if (!Number.isFinite(val)) return;
+          getParams(state.currentKey)[field] = val;
+          numEl.value = isInt ? String(val) : String(val);
+          rngEl.value = String(Math.max(Number(rngEl.min), Math.min(Number(rngEl.max), val)));
+          markEdited();
+        };
+        rngEl.addEventListener('input', () => applyVal(rngEl.value));
+        numEl.addEventListener('input', () => applyVal(numEl.value));
+      }
+
+      bindPair(el.numScale, el.rngScale, 'scale', false);
+      bindPair(el.numOffX, el.rngOffX, 'offset_x', true);
+      bindPair(el.numOffY, el.rngOffY, 'offset_y', true);
+      bindPair(el.numChoke, el.rngChoke, 'alpha_choke', true);
+      bindPair(el.numBright, el.rngBright, 'brightness', false);
+      bindPair(el.numContrast, el.rngContrast, 'contrast', false);
+      bindPair(el.numSat, el.rngSat, 'saturation', false);
+
+      // 顶部与侧边按钮绑定
+      document.getElementById('btnLoadRefDir').onclick = () => el.inpRefDir.click();
+      document.getElementById('btnLoadModDir').onclick = () => el.inpModDir.click();
+      document.getElementById('btnLoadManifest').onclick = () => el.inpManifest.click();
+      document.getElementById('btnLoadLayout').onclick = () => el.inpLayout.click();
+      document.getElementById('btnSingleRef').onclick = () => el.inpSingleRef.click();
+      document.getElementById('btnSingleMod').onclick = () => el.inpSingleMod.click();
+
+      el.inpRefDir.onchange = async (e) => {
+        const n = await loadImageList(e.target.files, state.refImages);
+        toast(`已加载原版参考帧 ${n} 张`);
+        e.target.value = '';
+      };
+      el.inpModDir.onchange = async (e) => {
+        const n = await loadImageList(e.target.files, state.modImages);
+        toast(`已加载重绘 SD 帧 ${n} 张`);
+        e.target.value = '';
+      };
+      el.inpManifest.onchange = (e) => { if (e.target.files[0]) importJsonFile(e.target.files[0], 'manifest'); e.target.value = ''; };
+      el.inpLayout.onchange = (e) => { if (e.target.files[0]) importJsonFile(e.target.files[0], 'layout'); e.target.value = ''; };
+      el.inpSingleRef.onchange = (e) => { loadSingleImage(e.target.files[0], state.refImages); e.target.value = ''; };
+      el.inpSingleMod.onchange = (e) => { loadSingleImage(e.target.files[0], state.modImages); e.target.value = ''; };
+
+      el.txtSearch.oninput = rebuildList;
+      el.chkOnlyBoth.onchange = rebuildList;
+      el.chkOnlyEdited.onchange = rebuildList;
+      el.chkOnion.onchange = render;
+      el.chkRefOnTop.onchange = render;
+      el.chkRefTint.onchange = render;
+      el.rngOnionAlpha.oninput = render;
+      el.chkBox.onchange = render;
+      el.chkPivot.onchange = render;
+      el.selBg.onchange = () => {
+        el.viewport.className = 'viewport bg-' + el.selBg.value;
+      };
+
+      function stepFrame(delta) {
+        const keys = getFilteredKeys();
+        if (!keys.length) return;
+        const idx = keys.indexOf(state.currentKey);
+        const nextIdx = idx < 0 ? 0 : (idx + delta + keys.length) % keys.length;
+        selectFrame(keys[nextIdx], false);
+      }
+      document.getElementById('btnPrev').onclick = () => stepFrame(-1);
+      document.getElementById('btnNext').onclick = () => stepFrame(1);
+      document.getElementById('btnResetView').onclick = resetView;
+      document.getElementById('btnAutoFoot').onclick = autoAlignCurrentFrame;
+      document.getElementById('btnResetFrame').onclick = () => {
+        if (!state.currentKey) return;
+        state.params.set(state.currentKey, defaultParams());
+        syncControlsFromState();
+        markEdited();
+        toast('已重置当前帧为默认参数');
+      };
+
+      el.btnPlay.onclick = () => {
+        if (state.playTimer) {
+          clearInterval(state.playTimer);
+          state.playTimer = null;
+          el.btnPlay.textContent = '▶ 连播预览';
+        } else {
+          el.btnPlay.textContent = '⏸ 停止连播';
+          state.playTimer = setInterval(() => stepFrame(1), 160);
+        }
+      };
+
+      function buildAllFrameParams() {
+        const out = {};
+        const keys = Array.from(state.editedKeys).sort((a, b) => naturalSort(state.frameNames.get(a) || a, state.frameNames.get(b) || b));
+        for (const k of keys) {
+          const name = state.frameNames.get(k) || k;
+          out[name] = formatEntryForSpec(getParams(k));
+        }
+        return out;
+      }
+
+      async function copyText(text, okMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          toast(okMsg);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          toast(okMsg);
+        }
+      }
+
+      document.getElementById('btnCopyOne').onclick = () => {
+        if (!state.currentKey) return;
+        copyText(el.jsonPreview.textContent, '已复制当前帧 JSON 片段');
+      };
+
+      document.getElementById('btnCopyAll').onclick = () => {
+        const all = buildAllFrameParams();
+        copyText(JSON.stringify(all, null, 2), `已复制全部 ${Object.keys(all).length} 帧 frame_params`);
+      };
+
+      document.getElementById('btnCopyPrompt').onclick = () => {
+        if (!state.currentKey) return;
+        const name = state.frameNames.get(state.currentKey) || state.currentKey;
+        const entry = formatEntryForSpec(getParams(state.currentKey));
+        const prompt = `请将 manifest.json 中 visual.frame_params["${name}"] 更新为以下我手动对齐后的精确参数，并重新生成该帧的审核对比图：\n${JSON.stringify({ [name]: entry }, null, 2)}`;
+        copyText(prompt, '已复制给 AI 的精确微调指令');
+      };
+
+      document.getElementById('btnExportManifest').onclick = () => {
+        const fp = buildAllFrameParams();
+        let filename = 'frame_params.json';
+        let payload = { visual: { frame_params: fp } };
+        if (state.manifestData) {
+          const merged = JSON.parse(JSON.stringify(state.manifestData));
+          merged.visual = merged.visual || {};
+          merged.visual.frame_params = Object.assign({}, merged.visual.frame_params || {}, fp);
+          payload = merged;
+          filename = 'manifest.json';
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast(`已导出 ${filename}（含 ${Object.keys(fp).length} 帧已调参数）`);
+      };
+
+      // Canvas 鼠标交互
+      el.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      el.canvas.addEventListener('mousedown', (e) => {
+        if (!state.currentKey) return;
+        const dpr = window.devicePixelRatio || 1;
+        if (e.button === 0) {
+          const p = getParams(state.currentKey);
+          state.drag = { mode: 'move_sprite', sx: e.clientX, sy: e.clientY, ox: p.offset_x, oy: p.offset_y, dpr };
+        } else if (e.button === 1 || e.button === 2) {
+          state.drag = { mode: 'pan_view', sx: e.clientX, sy: e.clientY, cx: state.view.cx, cy: state.view.cy, dpr };
+        }
+        el.canvas.classList.add('dragging');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.drag || !state.currentKey) return;
+        const dx = (e.clientX - state.drag.sx) * state.drag.dpr;
+        const dy = (e.clientY - state.drag.sy) * state.drag.dpr;
+        if (state.drag.mode === 'move_sprite') {
+          const p = getParams(state.currentKey);
+          p.offset_x = Math.round(state.drag.ox + dx / state.view.zoom);
+          p.offset_y = Math.round(state.drag.oy + dy / state.view.zoom);
+          syncControlsFromState();
+          markEdited();
+        } else if (state.drag.mode === 'pan_view') {
+          state.view.cx = state.drag.cx + dx;
+          state.view.cy = state.drag.cy + dy;
+          render();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.drag = null;
+        el.canvas.classList.remove('dragging');
+      });
+
+      el.canvas.addEventListener('wheel', (e) => {
+        if (!state.currentKey) return;
+        e.preventDefault();
+        const dir = e.deltaY < 0 ? 1 : -1;
+        if (e.ctrlKey) {
+          state.view.zoom = Math.max(0.2, Math.min(8.0, state.view.zoom * (dir > 0 ? 1.12 : 0.89)));
+          render();
+        } else {
+          const p = getParams(state.currentKey);
+          const step = e.shiftKey ? 0.002 : 0.015;
+          p.scale = Math.max(0.1, Math.min(4.0, Number((p.scale + dir * step).toFixed(4))));
+          syncControlsFromState();
+          markEdited();
+        }
+      }, { passive: false });
+
+      // 键盘方向键精调与切帧
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (!state.currentKey) return;
+        const step = e.shiftKey ? 10 : 1;
+        const p = getParams(state.currentKey);
+        if (e.key === 'ArrowLeft') { e.preventDefault(); p.offset_x -= step; syncControlsFromState(); markEdited(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); p.offset_x += step; syncControlsFromState(); markEdited(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); p.offset_y -= step; syncControlsFromState(); markEdited(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); p.offset_y += step; syncControlsFromState(); markEdited(); }
+        else if (e.key === '[') { e.preventDefault(); stepFrame(-1); }
+        else if (e.key === ']') { e.preventDefault(); stepFrame(1); }
+      });
+
+      // 拖放 JSON 文件到页面
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer.files || []);
+        for (const f of files) {
+          if (f.name.toLowerCase().endsWith('.json')) {
+            importJsonFile(f);
+          } else if (f.name.toLowerCase().endsWith('.png')) {
+            await loadSingleImage(f, state.refImages.has(stemOf(f.name).toLowerCase()) ? state.modImages : state.refImages);
+          }
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>

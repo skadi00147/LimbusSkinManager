@@ -108,6 +108,7 @@ src/limbus_skin_manager/
 * **[Spec v2 官方制作与规范指南 (`docs/SPEC_V2_GUIDE.md`)](docs/SPEC_V2_GUIDE.md)**：从 Level 1 极简立绘+改名，到语音、三破静态化、SD 序列帧、Spine、连携镜像与高阶特效的完整分层手册。
 * **[通用 AI Agent 创作者制作 Skill (`docs/AI_AGENT_CREATOR_SKILL.md`)](docs/AI_AGENT_CREATOR_SKILL.md)**：可直接丢给 Antigravity / Cursor / Claude Code / Codex 使用的半自动制包工作流（支持默认 API 生图与豆包 App 工作模式生图，免装 Python）。
 * **[Spec v2 半自动创作者工具箱 (`tools/spec_v2_creator_kit.py`)](tools/spec_v2_creator_kit.py)**：零额外依赖开箱即用，内置中文反查 PID/槽位 (`probe`)、1 张图一键裁立绘四件套 (`cut-illust`)、导出 SD 绿幕参考与自动脚底对齐 (`export-sd-ref` / `align-sd`)、一键特效主色调改色 (`recolor-fx`) 与 API 单帧生图 (`gen-image`)。
+* **[SD 战斗小人离线手动对齐兜底工具 (`tools/sd_align_helper.html`)](tools/sd_align_helper.html)**：纯单文件前端工具，无需安装任何运行环境，双击浏览器即可打开；遇到极少数动作复杂、AI 自动对齐不理想的 SD 帧时，可直接载入原帧与重绘帧手动叠图微调（像素公式与引擎 `sd_frame_builder` 1:1 一致），一键复制参数发给 AI 或导出更新后的 `manifest.json`。
 * **[即拷即用极简皮肤包模板 (`templates/README.md`)](templates/README.md)**：内置通过官方安检校验的「单皮肤紧凑包」与「多皮肤合集包」范例，3 分钟改出你的第一个官服无损皮肤包。
 
 一个标准单皮肤 Spec v2 压缩包结构极简清爽（仅需放入你想替换的资产，未涉及目录均可省略）：

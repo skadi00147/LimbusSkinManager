@@ -137,6 +137,8 @@
   --write-report
 ```
 > 若遇到个别原版帧自带异常枢轴导致战中浮空或下陷，可在 `manifest.json` 的 `visual.frame_params.<帧名>` 中补写 `pivot_x` / `pivot_y`，并在 `compat.min_manager_version` 注明 `"2.6.3"`。**严禁自行用窄原版画布硬裁生成审阅图，请直接使用 `--preview-dir`。**
+>
+> **人工兜底对齐（`tools/sd_align_helper.html`）**：若遇到极少数动作幅度极大、特效遮挡或 AI 反复调整仍无法对准的疑难帧，直接让创作者双击打开仓库内置的离线单文件工具 **`tools/sd_align_helper.html`**，拖入原版参考帧（`vanilla_rgba_ref`）、重绘帧与现有 `manifest.json`，手动拖动/滚轮缩放/方向键 1px 叠图微调后，点击「复制给 AI 的微调指令」或「导出 manifest.json」即可无缝接回流程（其渲染数学公式与 `sd_frame_builder.py` 1:1 一致）。
 
 ---
 
