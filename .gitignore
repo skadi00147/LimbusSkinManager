@@ -1,0 +1,29 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments & local runtimes
+.venv/
+venv/
+runtime/
+
+# Local manager state, staging, builds & user data
+.state/
+.state_*/
+.build/
+.build_*/
+dist/
+mods/
+config.local.json
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

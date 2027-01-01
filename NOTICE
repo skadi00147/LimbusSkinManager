@@ -1,0 +1,18 @@
+LimbusSkinManager
+Required Notice: Copyright (c) 2026-2027 skadi00147 (https://github.com/skadi00147/LimbusSkinManager)
+
+This software is licensed under the PolyForm Noncommercial License 1.0.0:
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Any redistribution, derivative work, or integration of any part of this codebase
+for permitted noncommercial purposes MUST preserve this Required Notice and a
+copy or URL of the PolyForm Noncommercial License 1.0.0.
+
+Third-Party Dependencies (used at runtime / packaging under their respective licenses):
+- Python (PSF License)
+- UnityPy (MIT License)
+- Pillow (MIT-CMU License)
+- lz4, etcpak, astc-encoder-py, texture2ddecoder (see upstream packages)
+
+Limbus Company and all related game assets are trademarks / copyrights of Project Moon.
+This project does NOT distribute any official game assets.

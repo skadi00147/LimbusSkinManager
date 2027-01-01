@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "limbus-skin-manager"
+version = "2.6.4"
+description = "Official PC Steam Limbus Company lossless skin mod installer and manager"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "PolyForm-Noncommercial-1.0.0" }
+authors = [
+    { name = "skadi00147" },
+]
+dependencies = [
+    "UnityPy>=1.25.0",
+    "lz4>=4.4.0",
+    "Pillow>=12.0.0",
+    "etcpak>=0.9.15",
+    "astc-encoder-py>=0.1.12",
+    "texture2ddecoder>=1.0.6",
+]
+
+[project.scripts]
+limbus-skin-manager = "limbus_skin_manager.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
