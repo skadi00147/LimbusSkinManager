@@ -125,17 +125,18 @@
     4. 出图满意后下载保存到 `.\work_ref\10617_redrawn\`，并将文件名保持与原帧名一致（例如 `skill1_1.png`）。
   * *注：手工绘图、约稿或使用其他合法绘图工具产出的透明背景 PNG 同样直接放入该目录即可。*
 
-##### 3.3 一键自动抠绿幕 + 脚底/身高自动对齐（`align-sd`）
-把重绘/下载好的全部帧放进同一个文件夹后，运行一条命令即可**自动识别纯绿幕并抠图去绿边、紧裁留白、对照 `sd_layout.json` 自动算出每帧贴合原版身高与脚底接地线的 `scale` / `offset_x` / `offset_y`**，直接写入皮肤目录的 `assets/sd_frames/` 与 `manifest.json`：
+##### 3.3 一键自动抠绿幕 + 2D 轮廓自动对齐 + 真机外扩审阅图（`align-sd`）
+把重绘/下载好的全部帧放进同一个文件夹后，运行一条命令即可**自动识别纯绿幕抠图去绿边、紧裁留白、基于 2D 轮廓最大重叠搜索（`--align-mode silhouette`，防长武器/尾巴/长发拉偏）自动算出贴合原版身高与脚底接地线的 `scale` / `offset_x` / `offset_y`**，直接写入皮肤目录的 `assets/sd_frames/` 与 `manifest.json`，并可传 `--preview-dir`（放在皮肤包目录外）直接生成带游戏真实外扩留白（绝不裁断长刀/头发）的四联对比审阅图（同时自动区分引擎继承的同构衍生帧，不误报假缺失）：
 
 ```powershell
 .\runtime\python.exe tools\spec_v2_creator_kit.py align-sd `
   --ref-layout ".\work_ref\10617_ref\sd_layout.json" `
   --src ".\work_ref\10617_redrawn" `
   --out ".\work\10617_my_skin" `
+  --preview-dir ".\work_ref\10617_review" `
   --write-report
 ```
-> 若遇到个别原版帧自带异常枢轴导致战中浮空或下陷，可在 `manifest.json` 的 `visual.frame_params.<帧名>` 中补写 `pivot_x` / `pivot_y`，并在 `compat.min_manager_version` 注明 `"2.6.3"`。
+> 若遇到个别原版帧自带异常枢轴导致战中浮空或下陷，可在 `manifest.json` 的 `visual.frame_params.<帧名>` 中补写 `pivot_x` / `pivot_y`，并在 `compat.min_manager_version` 注明 `"2.6.3"`。**严禁自行用窄原版画布硬裁生成审阅图，请直接使用 `--preview-dir`。**
 
 ---
 

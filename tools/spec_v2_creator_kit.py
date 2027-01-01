@@ -28,7 +28,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 # Ensure local src/ is importable whether run from repo root or portable LimbusSkinManager dir
 _SCRIPT_DIR = Path(__file__).resolve().parent
@@ -461,6 +461,173 @@ def _looks_like_greenscreen(im: Image.Image) -> bool:
     return green_hits >= 3
 
 
+def _silhouette_best_offset_x(
+    ref_im: Image.Image,
+    src_cropped: Image.Image,
+    scale: float,
+    fit_ratio: float,
+    offset_y: int,
+) -> int:
+    """Find horizontal offset_x maximizing 2D silhouette overlap with vanilla sprite (pure Pillow bitmask)."""
+    tw, th = ref_im.size
+    iw, ih = src_cropped.size
+    fw = max(1, int(round(iw * fit_ratio * scale)))
+    fh = max(1, int(round(ih * fit_ratio * scale)))
+
+    ds = max(1.0, max(tw, th, fw, fh) / 120.0)
+    ptw, pth = max(8, int(round(tw / ds))), max(8, int(round(th / ds)))
+    pfw, pfh = max(8, int(round(fw / ds))), max(8, int(round(fh / ds)))
+
+    ref_a = ref_im.convert("RGBA").getchannel("A").resize((ptw, pth), Image.Resampling.BILINEAR)
+    src_a = src_cropped.convert("RGBA").getchannel("A").resize((pfw, pfh), Image.Resampling.BILINEAR)
+
+    def _to_row_masks(a_im: Image.Image) -> list[int]:
+        w, h = a_im.size
+        bs = a_im.tobytes()
+        out: list[int] = []
+        for y in range(h):
+            m = 0
+            row = bs[y * w : (y + 1) * w]
+            for x, av in enumerate(row):
+                if av > 24:
+                    m |= 1 << x
+            out.append(m)
+        return out
+
+    ref_masks = _to_row_masks(ref_a)
+    src_masks = _to_row_masks(src_a)
+
+    y_paste = int(round(((th - fh) * 0.5 + offset_y) / ds))
+    x_center = int(round(((tw - fw) * 0.5) / ds))
+    max_shift = max(12, int(round(max(ptw, pfw) * 0.48)))
+
+    best_score = -1.0
+    best_pdx = 0
+    for pdx in range(-max_shift, max_shift + 1):
+        xp = x_center + pdx
+        overlap = 0
+        for sy in range(pfh):
+            ry = y_paste + sy
+            if 0 <= ry < pth:
+                sm = src_masks[sy]
+                rm = ref_masks[ry]
+                inter = ((sm << xp) & rm) if xp >= 0 else ((sm >> (-xp)) & rm)
+                if inter:
+                    overlap += inter.bit_count() * (2 if sy >= pfh // 4 else 1)
+        score = overlap - abs(pdx) * 0.05
+        if score > best_score:
+            best_score = score
+            best_pdx = pdx
+    return int(round(best_pdx * ds))
+
+
+def _render_sd_preview_sheets(
+    preview_dir: Path,
+    aligned_records: list[dict[str, Any]],
+    ref_rgba_dir: Path,
+    dst_sd_dir: Path,
+    ref_frames: dict[str, Any],
+    inherited_frames: list[tuple[str, str]],
+    missing_primary: list[str],
+    expansion_pad: int = 256,
+) -> int:
+    """Render 2x2 review sheets using true expanded game canvas (never clipping overhanging hair/weapons)."""
+    sheets_dir = preview_dir / "sheets"
+    sheets_dir.mkdir(parents=True, exist_ok=True)
+    cell_w, cell_h, hdr_h, gap = 640, 440, 32, 10
+    sheet_w = cell_w * 2 + gap * 3
+    sheet_h = (cell_h + hdr_h) * 2 + gap * 3
+
+    sheet_names: list[tuple[str, list[str]]] = []
+    for s_idx in range(0, len(aligned_records), 4):
+        batch = aligned_records[s_idx : s_idx + 4]
+        canvas = Image.new("RGB", (sheet_w, sheet_h), (245, 247, 250))
+        draw = ImageDraw.Draw(canvas)
+        batch_names: list[str] = []
+
+        for c_idx, rec in enumerate(batch):
+            fname = rec["frame"]
+            batch_names.append(fname)
+            col = c_idx % 2
+            row = c_idx // 2
+            ox = gap + col * (cell_w + gap)
+            oy = gap + row * (cell_h + hdr_h + gap)
+
+            draw.rectangle([ox, oy, ox + cell_w, oy + hdr_h + cell_h], fill=(255, 255, 255), outline=(210, 216, 224))
+            label = f"{fname}  |  scale={rec['scale']:.3f}  dx={rec['offset_x']:+d}  dy={rec['offset_y']:+d}  ({rec.get('mode', '')})"
+            draw.text((ox + 10, oy + 8), label, fill=(25, 35, 50))
+
+            ref_path = ref_rgba_dir / f"{fname}.png"
+            new_path = dst_sd_dir / f"{fname}.png"
+            if not ref_path.is_file() or not new_path.is_file():
+                continue
+
+            rmeta = ref_frames[fname]
+            tw, th = int(rmeta["width"]), int(rmeta["height"])
+            ref_bot = float(rmeta.get("bottom_y") or th)
+
+            with Image.open(ref_path) as rim_raw, Image.open(new_path) as nim_raw:
+                rim = rim_raw.convert("RGBA")
+                nim = nim_raw.convert("RGBA")
+                iw, ih = nim.size
+                fit = min(tw / float(max(1, iw)), th / float(max(1, ih)))
+                fw = max(1, int(round(iw * fit * float(rec["scale"]))))
+                fh = max(1, int(round(ih * fit * float(rec["scale"]))))
+                scaled_new = nim.resize((fw, fh), Image.Resampling.LANCZOS)
+
+                pad = int(expansion_pad)
+                ex_w, ex_h = tw + pad * 2, th + pad * 2
+                nx0 = pad + (tw - fw) // 2 + int(rec["offset_x"])
+                ny0 = pad + (th - fh) // 2 + int(rec["offset_y"])
+                nx1, ny1 = nx0 + fw, ny0 + fh
+
+                vx0 = max(0, min(pad, nx0) - 16)
+                vy0 = max(0, min(pad, ny0) - 16)
+                vx1 = min(ex_w, max(pad + tw, nx1) + 16)
+                vy1 = min(ex_h, max(pad + th, ny1) + 16)
+                vw, vh = max(1, vx1 - vx0), max(1, vy1 - vy0)
+
+                comp = Image.new("RGBA", (vw, vh), (242, 244, 248, 255))
+                r_alpha = rim.getchannel("A").point(lambda a: int(a * 0.42))
+                ghost = Image.new("RGBA", rim.size, (59, 130, 246, 255))
+                ghost.putalpha(r_alpha)
+                comp.alpha_composite(ghost, (pad - vx0, pad - vy0))
+
+                comp.alpha_composite(scaled_new, (nx0 - vx0, ny0 - vy0))
+
+                cdraw = ImageDraw.Draw(comp)
+                cdraw.rectangle([pad - vx0, pad - vy0, pad + tw - vx0, pad + th - vy0], outline=(160, 175, 195, 220), width=2)
+                gy = int(round(pad + ref_bot - vy0))
+                cdraw.line([(0, gy), (vw, gy)], fill=(249, 115, 22, 230), width=2)
+
+                scale_cell = min((cell_w - 16) / float(vw), (cell_h - 16) / float(vh))
+                dw = max(1, int(round(vw * scale_cell)))
+                dh = max(1, int(round(vh * scale_cell)))
+                thumb = comp.convert("RGB").resize((dw, dh), Image.Resampling.LANCZOS)
+                canvas.paste(thumb, (ox + (cell_w - dw) // 2, oy + hdr_h + (cell_h - dh) // 2))
+
+        sname = f"sheet_{len(sheet_names) + 1:02d}.png"
+        canvas.save(sheets_dir / sname, format="PNG")
+        sheet_names.append((sname, batch_names))
+
+    md_lines = [
+        f"# SD 对齐审阅报告（已对齐 {len(aligned_records)} 帧）",
+        "",
+        "> 审阅说明：预览画布按游戏真实外扩范围（`SD_EXPANSION_PAD=256`）完整渲染，**绝不裁断长刀/头发**；浅灰框为原版画布边界，蓝色虚影为原版姿势，橙线为原版脚底落地线。",
+        "",
+        f"- 本次对齐写入：**{len(aligned_records)}** 帧",
+        f"- 引擎自动继承的同构衍生帧（无需重复绘制）：**{len(inherited_frames)}** 帧",
+        f"- 尚未提供素材的主帧：**{len(missing_primary)}** 帧" + (f"（`{'`、`'.join(missing_primary)}`）" if missing_primary else "（无）"),
+        "",
+    ]
+    for sname, bnames in sheet_names:
+        md_lines.append(f"## {sname}（`{'`、`'.join(bnames)}`）")
+        md_lines.append(f"![{sname}](sheets/{sname})")
+        md_lines.append("")
+    (preview_dir / "ALIGN_REVIEW.md").write_text("\n".join(md_lines), encoding="utf-8")
+    return len(sheet_names)
+
+
 def cmd_align_sd(args: argparse.Namespace) -> int:
     layout_path = Path(args.ref_layout)
     src_dir = Path(args.src)
@@ -476,6 +643,7 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
     layout = json.loads(layout_path.read_text(encoding="utf-8-sig"))
     pid = int(args.pid or layout.get("pid") or 0)
     ref_frames: dict[str, Any] = layout.get("frames") or {}
+    ref_rgba_dir = layout_path.parent / "vanilla_rgba_ref"
 
     dst_sd_dir = skin_dir / "assets" / "sd_frames"
     dst_sd_dir.mkdir(parents=True, exist_ok=True)
@@ -483,6 +651,7 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
     ref_by_low = {k.lower(): (k, v) for k, v in ref_frames.items()}
     computed_params: dict[str, dict[str, Any]] = {}
     report_items: list[dict[str, Any]] = []
+    aligned_set: set[str] = set()
 
     for png in sorted(src_dir.glob("*.png")):
         match = ref_by_low.get(png.stem.lower())
@@ -503,7 +672,6 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
                 im = _chroma_key_green(im, tolerance=float(args.green_tol))
                 did_key = True
 
-            # Tight crop cleanly with 4px breathing margin so scale math is immune to arbitrary canvas padding
             mask = im.getchannel("A").point(lambda a: 255 if a > 16 else 0)
             bbox = mask.getbbox()
             if bbox is None:
@@ -514,9 +682,6 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
             cropped = im.crop((max(0, x0 - margin), max(0, y0 - margin), min(im.width, x1 + margin), min(im.height, y1 + margin)))
             cropped.save(dst_sd_dir / f"{frame_name}.png", format="PNG")
 
-            # Compute exact scale & offset_x/offset_y matching sd_frame_builder.apply_image_adjustments()
-            # apply_image_adjustments fits image by fit_ratio = min(tw/iw, th/ih), then scales by `scale`,
-            # then centers at (tw/2 + offset_x, th/2 + offset_y).
             iw, ih = cropped.size
             new_stats = _rgba_bbox_stats(cropped)
             new_occ_h = max(1, int(new_stats["occ_h"] or ih))
@@ -530,32 +695,50 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
 
             final_w = iw * fit_ratio * scale
             final_h = ih * fit_ratio * scale
-            # Center of new image after paste before offset is (tw/2, th/2)
-            # Bottom of occupied content inside cropped is new_stats["bottom_y"] (in cropped coords)
             occ_bottom_in_scaled = float(new_stats["bottom_y"]) * fit_ratio * scale
             occ_cx_in_scaled = float(new_stats["cx"]) * fit_ratio * scale
 
             cur_bottom_y = (th - final_h) * 0.5 + occ_bottom_in_scaled
-            cur_cx = (tw - final_w) * 0.5 + occ_cx_in_scaled
-
-            offset_x = int(round(ref_cx - cur_cx))
             offset_y = int(round(ref_bottom_y - cur_bottom_y))
+
+            ref_img_path = ref_rgba_dir / f"{frame_name}.png"
+            align_mode_used = "bbox"
+            if args.align_mode == "silhouette" and ref_img_path.is_file():
+                with Image.open(ref_img_path) as ref_im:
+                    offset_x = _silhouette_best_offset_x(ref_im, cropped, scale, fit_ratio, offset_y)
+                align_mode_used = "silhouette"
+            else:
+                cur_cx = (tw - final_w) * 0.5 + occ_cx_in_scaled
+                offset_x = int(round(ref_cx - cur_cx))
 
             computed_params[frame_name] = {
                 "scale": round(scale, 4),
                 "offset_x": offset_x,
                 "offset_y": offset_y,
             }
+            aligned_set.add(frame_name)
             report_items.append(
                 {
                     "frame": frame_name,
                     "status": "aligned",
+                    "mode": align_mode_used,
                     "keyed_green": did_key,
                     "scale": round(scale, 4),
                     "offset_x": offset_x,
                     "offset_y": offset_y,
                 }
             )
+
+    inherited_frames: list[tuple[str, str]] = []
+    missing_primary: list[str] = []
+    for fname, rmeta in sorted(ref_frames.items()):
+        if fname in aligned_set:
+            continue
+        pframe = rmeta.get("primary_frame")
+        if pframe and pframe in aligned_set:
+            inherited_frames.append((fname, str(pframe)))
+        else:
+            missing_primary.append(fname)
 
     if not args.no_manifest and pid > 0:
         mpath = skin_dir / "manifest.json"
@@ -567,12 +750,35 @@ def cmd_align_sd(args: argparse.Namespace) -> int:
             fp[k] = v
         _save_manifest(mpath, manifest)
 
-    report_path = skin_dir / "_align_sd_report.json"
+    summary_payload = {
+        "aligned_count": len(aligned_set),
+        "inherited_by_engine_count": len(inherited_frames),
+        "inherited_by_engine": [{"frame": f, "inherits_from": p} for f, p in inherited_frames],
+        "missing_primary_count": len(missing_primary),
+        "missing_primary": missing_primary,
+        "frames": report_items,
+    }
     if args.write_report:
-        report_path.write_text(json.dumps(report_items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        report_path = skin_dir / "_align_sd_report.json"
+        report_path.write_text(json.dumps(summary_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    aligned_cnt = sum(1 for x in report_items if x["status"] == "aligned")
-    print(f"[align-sd] 已自动对齐并写入 {aligned_cnt} 帧 SD 到 {dst_sd_dir.resolve()}，并同步更新 manifest.json frame_params")
+    aligned_only = [x for x in report_items if x.get("status") == "aligned"]
+    if args.preview_dir and aligned_only:
+        n_sheets = _render_sd_preview_sheets(
+            Path(args.preview_dir),
+            aligned_only,
+            ref_rgba_dir,
+            dst_sd_dir,
+            ref_frames,
+            inherited_frames,
+            missing_primary,
+        )
+        print(f"[align-sd] 已生成 {n_sheets} 张真机外扩四联审阅图：{Path(args.preview_dir).resolve()}")
+
+    print(
+        f"[align-sd] 已自动对齐并写入 {len(aligned_set)} 帧 SD（模式={args.align_mode}），"
+        f"引擎自动继承同构衍生帧 {len(inherited_frames)} 帧，真实缺主帧 {len(missing_primary)} 帧"
+    )
     return 0
 
 
@@ -920,11 +1126,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_es.add_argument("--no-green", action="store_true", help="仅导出透明参考与 sd_layout.json，不生成绿幕图")
 
     # align-sd
-    p_as = sub.add_parser("align-sd", help="自动抠绿幕（可选）+ 按原版身高与脚底自动计算 frame_params")
+    p_as = sub.add_parser("align-sd", help="自动抠绿幕（可选）+ 2D 轮廓重叠自动对齐脚底与身高并生成外扩审阅图")
     p_as.add_argument("--ref-layout", required=True, help="export-sd-ref 生成的 sd_layout.json 路径")
     p_as.add_argument("--src", required=True, help="创作者画好/生图完成的 SD 帧 PNG 文件夹")
     p_as.add_argument("--out", required=True, help="目标 Spec v2 皮肤目录")
     p_as.add_argument("--pid", type=int, default=0, help="可选：覆盖 PID")
+    p_as.add_argument(
+        "--align-mode",
+        choices=["silhouette", "bbox"],
+        default="silhouette",
+        help="水平对齐算法：silhouette（默认，2D 轮廓最大重叠防武器/尾巴拉偏）或 bbox",
+    )
+    p_as.add_argument("--preview-dir", default="", help="可选：输出带完整游戏外扩留白的四联审阅图目录（请放在皮肤包目录外）")
     p_as.add_argument("--key-green", action="store_true", help="强制对全部输入图执行 #00FF00 绿幕抠图与去绿边")
     p_as.add_argument("--auto-key-green", action="store_true", default=True, help="自动检测四角为绿幕时抠图（默认开启）")
     p_as.add_argument("--green-tol", type=float, default=42.0, help="绿幕色键容差（默认 42）")
